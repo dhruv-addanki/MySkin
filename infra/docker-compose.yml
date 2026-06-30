@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: myskin-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: myskin
+      POSTGRES_PASSWORD: myskin
+      POSTGRES_DB: myskin
+    ports:
+      - "5432:5432"
+    volumes:
+      - myskin_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U myskin -d myskin"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  myskin_postgres_data:

@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "MySkin",
+    "slug": "myskin",
+    "scheme": "myskin",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "assetBundlePatterns": ["**/*"],
+    "plugins": ["expo-notifications"],
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "MySkin uses the camera to let you capture skin-zone photos for personal tracking.",
+        "NSPhotoLibraryUsageDescription": "MySkin lets you select photos for your private skin timeline."
+      }
+    },
+    "android": {
+      "permissions": ["CAMERA", "READ_MEDIA_IMAGES"]
+    }
+  }
+}

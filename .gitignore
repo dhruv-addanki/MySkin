@@ -1,0 +1,12 @@
+node_modules
+.env
+.env.*
+!.env.example
+dist
+.expo
+.expo-shared
+coverage
+services/api/uploads/*
+!services/api/uploads/.gitkeep
+*.log
+.DS_Store

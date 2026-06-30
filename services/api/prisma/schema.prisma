@@ -1,0 +1,469 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                       String                 @id @default(cuid())
+  email                    String                 @unique
+  passwordHash             String
+  name                     String?
+  ageRange                 String?
+  skinToneDescription      String?
+  eczemaHistorySummary     String?
+  clinicianDiagnosisStatus String?
+  createdAt                DateTime               @default(now())
+  updatedAt                DateTime               @updatedAt
+  consents                 UserConsent[]
+  skinZones                SkinZone[]
+  photoEntries             PhotoEntry[]
+  photoComparisons         PhotoComparison[]
+  checkIns                 CheckIn[]
+  products                 Product[]
+  productUsageLogs         ProductUsageLog[]
+  routines                 Routine[]
+  routineCompletions       RoutineCompletion[]
+  reminderPreferences      ReminderPreference[]
+  knownTriggers            KnownTrigger[]
+  itchEvents               ItchEvent[]
+  aiInsights               AIInsight[]
+  dermReports              DermReport[]
+  dermReportAnnotations    DermReportAnnotation[]
+}
+
+model UserConsent {
+  id             String    @id @default(cuid())
+  userId         String
+  consentType    String
+  consentVersion String
+  granted        Boolean
+  grantedAt      DateTime?
+  revokedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, consentType, consentVersion])
+  @@index([userId, consentType])
+}
+
+model MedicalSource {
+  id                 String               @id @default(cuid())
+  sourceName         String
+  organization       String
+  url                String
+  sourceType         String
+  dateAccessed       DateTime
+  lastReviewedAt     DateTime?
+  relevantAppAreas   String[]
+  implementationNote String
+  active             Boolean              @default(true)
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  usages             MedicalSourceUsage[]
+}
+
+model MedicalSourceUsage {
+  id              String        @id @default(cuid())
+  medicalSourceId String
+  usageType       String
+  usageKey        String
+  notes           String?
+  createdAt       DateTime      @default(now())
+  medicalSource   MedicalSource @relation(fields: [medicalSourceId], references: [id], onDelete: Cascade)
+
+  @@unique([medicalSourceId, usageType, usageKey])
+  @@index([usageType, usageKey])
+}
+
+model SkinZone {
+  id                  String               @id @default(cuid())
+  userId              String
+  name                String
+  bodyRegion          String?
+  isDefault           Boolean              @default(false)
+  notes               String?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  photoEntries        PhotoEntry[]
+  checkInZones        CheckInZone[]
+  productUsageLogs    ProductUsageLog[]
+  routineSteps        RoutineStep[]
+  itchEvents          ItchEvent[]
+  photoComparisons    PhotoComparison[]
+  reminderPreferences ReminderPreference[]
+
+  @@index([userId])
+}
+
+model PhotoEntry {
+  id                String              @id @default(cuid())
+  userId            String
+  skinZoneId        String
+  imageUrl          String
+  capturedAt        DateTime            @default(now())
+  lightingQuality   String              @default("unknown")
+  blurQuality       String              @default("unknown")
+  angleQuality      String              @default("unknown")
+  imageWidth        Int?
+  imageHeight       Int?
+  fileSizeBytes     Int?
+  imageMimeType     String?
+  qualityWarnings   String[]
+  userNote          String?
+  symptomItchScore          Int?
+  symptomDrynessScore       Int?
+  symptomInflammationScore  Int?
+  symptomPainBurningScore   Int?
+  aiAnalysisAllowed Boolean             @default(false)
+  createdAt         DateTime            @default(now())
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skinZone          SkinZone            @relation(fields: [skinZoneId], references: [id], onDelete: Cascade)
+  aiObservation     AIPhotoObservation?
+  comparisons       PhotoComparison[]   @relation("PhotoComparisonPrimary")
+  comparedAgainst   PhotoComparison[]   @relation("PhotoComparisonReference")
+  checkIns          CheckIn[]
+
+  @@index([userId, skinZoneId, capturedAt])
+}
+
+model PhotoComparison {
+  id                     String      @id @default(cuid())
+  userId                 String
+  skinZoneId             String
+  photoEntryId           String
+  comparisonPhotoEntryId String?
+  comparisonType         String
+  summary                String
+  visualChangeJson       Json
+  confidence             String      @default("low")
+  createdAt              DateTime    @default(now())
+  user                   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skinZone               SkinZone    @relation(fields: [skinZoneId], references: [id], onDelete: Cascade)
+  photoEntry             PhotoEntry  @relation("PhotoComparisonPrimary", fields: [photoEntryId], references: [id], onDelete: Cascade)
+  comparisonPhotoEntry   PhotoEntry? @relation("PhotoComparisonReference", fields: [comparisonPhotoEntryId], references: [id], onDelete: SetNull)
+}
+
+model AIPhotoObservation {
+  id                           String     @id @default(cuid())
+  photoEntryId                 String     @unique
+  model                        String
+  promptKey                    String?
+  promptVersion                String?
+  promptHash                   String?
+  drynessLevel                 String     @default("unknown")
+  textureLevel                 String     @default("unknown")
+  discolorationLevel           String     @default("unknown")
+  inflammationColorChangeLevel String     @default("unknown")
+  excoriationSignsLevel        String     @default("unknown")
+  lichenifiedTextureLevel      String     @default("unknown")
+  affectedAreaSize             String     @default("unknown")
+  imageQuality                 String     @default("unknown")
+  summary                      String
+  evidenceBasis                String
+  medicalSourceIds             String[]
+  confidence                   String     @default("low")
+  safetyFlag                   String     @default("none")
+  rawJson                      Json
+  createdAt                    DateTime   @default(now())
+  photoEntry                   PhotoEntry @relation(fields: [photoEntryId], references: [id], onDelete: Cascade)
+}
+
+model CheckIn {
+  id                           String           @id @default(cuid())
+  userId                       String
+  photoEntryId                 String?
+  checkInType                  String
+  loggedAt                     DateTime         @default(now())
+  itchScore                    Int?
+  drynessScore                 Int?
+  inflammationScore            Int?
+  painBurningScore             Int?
+  sleepImpact                  Boolean?
+  scratchingTouchingScore      Int?
+  bleedingLevel                String?
+  weepingOozingLevel           String?
+  crackingLevel                String?
+  flakingLevel                 String?
+  eyeAreaInvolved              Boolean?
+  rapidSpreading               Boolean?
+  feverOrSystemicSymptoms      Boolean?
+  crustingLevel                String?
+  infectionLikeDescription     String?
+  stressScore                  Int?
+  sleepQualityScore            Int?
+  workoutSweat                 Boolean?
+  sunExposure                  String?
+  showerTemperature            String?
+  alcohol                      Boolean?
+  dietNote                     String?
+  weatherNote                  String?
+  newProductUsed               Boolean?
+  fragranceOrDetergentExposure Boolean?
+  freeformNote                 String?
+  createdAt                    DateTime         @default(now())
+  user                         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  photoEntry                   PhotoEntry?      @relation(fields: [photoEntryId], references: [id], onDelete: SetNull)
+  zones                        CheckInZone[]
+  triggerLogs                  CheckInTrigger[]
+
+  @@index([userId, loggedAt])
+  @@index([photoEntryId])
+}
+
+model KnownTrigger {
+  id          String           @id @default(cuid())
+  userId      String
+  triggerType String
+  label       String
+  notes       String?
+  active      Boolean          @default(true)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  checkIns    CheckInTrigger[]
+
+  @@unique([userId, triggerType, label])
+  @@index([userId, active])
+}
+
+model CheckInTrigger {
+  id             String       @id @default(cuid())
+  checkInId      String
+  knownTriggerId String
+  createdAt      DateTime     @default(now())
+  checkIn        CheckIn      @relation(fields: [checkInId], references: [id], onDelete: Cascade)
+  knownTrigger   KnownTrigger @relation(fields: [knownTriggerId], references: [id], onDelete: Cascade)
+
+  @@unique([checkInId, knownTriggerId])
+  @@index([knownTriggerId])
+}
+
+model CheckInZone {
+  id                String   @id @default(cuid())
+  checkInId         String
+  skinZoneId        String
+  itchScore         Int?
+  drynessScore      Int?
+  inflammationScore Int?
+  note              String?
+  checkIn           CheckIn  @relation(fields: [checkInId], references: [id], onDelete: Cascade)
+  skinZone          SkinZone @relation(fields: [skinZoneId], references: [id], onDelete: Cascade)
+}
+
+model Product {
+  id               String            @id @default(cuid())
+  userId           String
+  name             String
+  brand            String?
+  productType      String
+  fragranceFree    Boolean?
+  prescription     Boolean           @default(false)
+  activeIngredient String?
+  ingredientText   String?
+  startedAt        DateTime?
+  stoppedAt        DateTime?
+  zoneIdsUsed      String[]          @default([])
+  patchTestResult  String?
+  notes            String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  usageLogs        ProductUsageLog[]
+  routineSteps     RoutineStep[]
+
+  @@index([userId])
+}
+
+model ProductUsageLog {
+  id                  String             @id @default(cuid())
+  userId              String
+  productId           String
+  skinZoneId          String?
+  usedAt              DateTime           @default(now())
+  routineCompletionId String?
+  amount              String?
+  usedAsPartOfRoutine Boolean?
+  reactionNote        String?
+  createdAt           DateTime           @default(now())
+  user                User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product             Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
+  skinZone            SkinZone?          @relation(fields: [skinZoneId], references: [id], onDelete: SetNull)
+  routineCompletion   RoutineCompletion? @relation(fields: [routineCompletionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, usedAt])
+}
+
+model Routine {
+  id                  String               @id @default(cuid())
+  userId              String
+  name                String
+  routineType         String
+  reminderEnabled     Boolean              @default(false)
+  reminderTime        String?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  steps               RoutineStep[]
+  completions         RoutineCompletion[]
+  reminderPreferences ReminderPreference[]
+
+  @@index([userId])
+}
+
+model ReminderPreference {
+  id           String    @id @default(cuid())
+  userId       String
+  reminderType String
+  label        String
+  hour         Int
+  minute       Int
+  enabled      Boolean   @default(true)
+  routineId    String?
+  skinZoneId   String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  routine      Routine?  @relation(fields: [routineId], references: [id], onDelete: SetNull)
+  skinZone     SkinZone? @relation(fields: [skinZoneId], references: [id], onDelete: SetNull)
+
+  @@index([userId, reminderType])
+  @@index([routineId])
+  @@index([skinZoneId])
+}
+
+model RoutineStep {
+  id                       String                  @id @default(cuid())
+  routineId                String
+  productId                String?
+  actionLabel              String
+  skinZoneId               String?
+  frequency                String?
+  clinicianInstructionNote String?
+  sortOrder                Int                     @default(0)
+  createdAt                DateTime                @default(now())
+  updatedAt                DateTime                @updatedAt
+  routine                  Routine                 @relation(fields: [routineId], references: [id], onDelete: Cascade)
+  product                  Product?                @relation(fields: [productId], references: [id], onDelete: SetNull)
+  skinZone                 SkinZone?               @relation(fields: [skinZoneId], references: [id], onDelete: SetNull)
+  completions              RoutineStepCompletion[]
+}
+
+model RoutineCompletion {
+  id               String                  @id @default(cuid())
+  userId           String
+  routineId        String
+  completedAt      DateTime                @default(now())
+  note             String?
+  createdAt        DateTime                @default(now())
+  user             User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  routine          Routine                 @relation(fields: [routineId], references: [id], onDelete: Cascade)
+  stepCompletions  RoutineStepCompletion[]
+  productUsageLogs ProductUsageLog[]
+
+  @@index([userId, completedAt])
+}
+
+model RoutineStepCompletion {
+  id                  String            @id @default(cuid())
+  routineCompletionId String
+  routineStepId       String
+  completed           Boolean           @default(true)
+  skippedReason       String?
+  routineCompletion   RoutineCompletion @relation(fields: [routineCompletionId], references: [id], onDelete: Cascade)
+  routineStep         RoutineStep       @relation(fields: [routineStepId], references: [id], onDelete: Cascade)
+}
+
+model ItchEvent {
+  id               String    @id @default(cuid())
+  userId           String
+  skinZoneId       String?
+  startedAt        DateTime  @default(now())
+  endedAt          DateTime?
+  itchBefore       Int
+  itchAfter        Int?
+  scratched        Boolean?
+  interventionUsed String?
+  contextNote      String?
+  createdAt        DateTime  @default(now())
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skinZone         SkinZone? @relation(fields: [skinZoneId], references: [id], onDelete: SetNull)
+
+  @@index([userId, startedAt])
+}
+
+model AIInsight {
+  id                String   @id @default(cuid())
+  userId            String
+  insightType       String
+  title             String
+  summary           String
+  evidenceJson      Json
+  evidenceType      String
+  medicalSourceIds  String[]
+  promptKey         String?
+  promptVersion     String?
+  promptHash        String?
+  confidence        String   @default("low")
+  safetyCategory    String
+  relatedPhotoIds   String[]
+  relatedCheckInIds String[]
+  userFeedback      String?
+  generatedAt       DateTime @default(now())
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, generatedAt])
+}
+
+model AIPromptVersion {
+  id               String    @id @default(cuid())
+  promptKey        String
+  version          String
+  purpose          String
+  medicalSourceIds String[]
+  promptHash       String
+  active           Boolean   @default(true)
+  createdAt        DateTime  @default(now())
+  retiredAt        DateTime?
+
+  @@unique([promptKey, version])
+}
+
+model DermReport {
+  id               String                 @id @default(cuid())
+  userId           String
+  startDate        DateTime
+  endDate          DateTime
+  includedZoneIds  String[]
+  includedSections String[]
+  pdfUrl           String?
+  promptKey        String?
+  promptVersion    String?
+  promptHash       String?
+  generatedAt      DateTime               @default(now())
+  user             User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  annotations      DermReportAnnotation[]
+
+  @@index([userId, generatedAt])
+}
+
+model DermReportAnnotation {
+  id              String     @id @default(cuid())
+  userId          String
+  dermReportId    String
+  sectionKey      String
+  note            String?
+  replacementText String?
+  hidden          Boolean    @default(false)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dermReport      DermReport @relation(fields: [dermReportId], references: [id], onDelete: Cascade)
+
+  @@index([userId, dermReportId])
+  @@index([dermReportId, sectionKey])
+}
